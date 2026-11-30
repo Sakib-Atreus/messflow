@@ -110,6 +110,7 @@ designed to run entirely on free tiers (Vercel + Supabase).
 - Bangla (default) and English
 - Light, dark and system themes
 - Profile photos
+- Login and sign-up pages with a food-themed background (light and dark), a greeting by the time of day, show/hide password, and a welcome panel on wide screens
 - Account menu (tap your avatar): your name, role and login, quick links (profile, your bill, password, settings) and Sign out, on phones and computers; Sign out is also on the Profile page
 - Undo for deletes
 - Setup checklist for new managers
