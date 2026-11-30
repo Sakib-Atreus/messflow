@@ -275,6 +275,7 @@ src/lib/actions/          Server actions (all writes)
 src/lib/                  Supabase clients, queries, dates, meal money, push and notification logic
 supabase/migrations/      Schema, RLS policies, Postgres functions, cron jobs
 tests/e2e/                Browser tests (pnpm test:e2e)
+tests/unit/               Unit tests for pure rules (pnpm test:unit)
 .github/                  CI checks and Dependabot
 ```
 
@@ -319,7 +320,11 @@ pnpm db:backup        # live project → backups/messflow-live-YYYY-MM-DD_HHMM.s
 ## Testing
 
 **Database tests** (`pnpm test:db`): an in-memory Postgres, no setup needed. They cover meal generation, cutoffs,
-balances, month closing, opening balances, the weekly menu, permissions and Row Level Security.
+balances, month closing, opening balances, the weekly menu, meal stop and the payment schedule settings,
+permissions and Row Level Security.
+
+**Unit tests** (`pnpm test:unit`): the payment schedule rules (which deadline applies, what must be paid by each
+one, credits and old dues, a mess's own days and amounts). Plain functions, so they run in a second.
 
 **Browser tests** (`pnpm test:e2e`): Playwright drives the real app the way people use it: the manager, members
 and khala, in Bangla and English, on phone and desktop. Each test creates its own `ZZ …` mess and `zz.<name>.<number>`
@@ -329,14 +334,14 @@ logins in the **development** database (`.env.local`) and deletes them afterward
 ```bash
 pnpm exec playwright install chromium   # once per machine
 pnpm build && pnpm start -p 3300        # in another terminal (a production build catches the most)
-pnpm test:e2e                           # all main tests (~6 min)
+pnpm test:e2e                           # all main tests (~9 min)
 pnpm test:e2e cook weekly-menu          # only some (file names in tests/e2e/)
 pnpm test:e2e all                       # also every page × role × screen, and a speed report
 ```
 
 Use another server with `E2E_BASE_URL=http://localhost:3000 pnpm test:e2e`. Screenshots go to `tests/e2e/.output/`.
 
-**Automatic checks:** every push and pull request runs typecheck, lint, the database tests and a production build on
+**Automatic checks:** every push and pull request runs typecheck, lint, the database tests, the unit tests and a production build on
 GitHub Actions (`.github/workflows/ci.yml`). A failed check means the change would break something; fix it before merging.
 
 ## Dependency updates (Dependabot)
