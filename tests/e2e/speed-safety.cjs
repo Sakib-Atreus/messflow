@@ -65,7 +65,8 @@ const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : 
     const afterSave = await rscDuring(p, () => navTo(p, "/dashboard"));
     ok("after a save, other pages load fresh", afterSave >= 1, `requests: ${afterSave}`);
     // 4. sign out clears it: next person on the same phone sees only their own things
-    await p.locator('header button[title="Sign out"]').click();
+    await p.getByRole("button", { name: "Account menu" }).click();
+    await p.getByRole("menuitem", { name: "Sign out" }).click();
     await p.waitForURL("**/en/login");
     await login(p, "karim");
     await p.goto(BASE + "/en/dashboard", { waitUntil: "networkidle" });

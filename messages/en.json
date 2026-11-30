@@ -1107,5 +1107,14 @@
     "targetsTurnOn": "Turn it on in Settings",
     "targetsLink": "Set each member's meal target",
     "cardTitle": "Payment schedule & meal stop"
+  },
+  "account": {
+    "menu": "Account menu",
+    "login": "Login: {login}",
+    "myBill": "My bill",
+    "title": "Account",
+    "loginWith": "You log in with",
+    "role": "Role",
+    "signOutHelp": "Signing out only affects this phone or computer. Log in again any time with your username or email."
   }
 }

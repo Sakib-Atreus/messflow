@@ -1,14 +1,15 @@
 import { Suspense } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { BottomNav, LangSwitch, SideNav } from "@/components/nav";
 import { ThemeButton } from "@/components/theme-toggle";
 import { MessSwitcher } from "@/components/mess-switcher";
 import { PendingBell, type InboxItem } from "@/components/pending-bell";
 import { getPending } from "@/lib/pending";
-import { Avatar, Logo } from "@/components/ui";
-import { signOut } from "@/lib/actions/auth";
+import { Logo } from "@/components/ui";
+import { AccountMenu } from "@/components/account-menu";
+import { displayLogin } from "@/lib/login-id";
 import { getContext } from "@/lib/mess";
 
 export default async function AppLayout({
@@ -20,7 +21,7 @@ export default async function AppLayout({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const { supabase, mess, me, memberships, perms, isManager, isSuperAdmin, isVirtual, can, profile } = await getContext();
+  const { supabase, user, mess, me, memberships, perms, isManager, isSuperAdmin, isVirtual, can, profile } = await getContext();
   const t = await getTranslations();
   // all at once: fill in any days the nightly job missed, roll the weekly bazar-duty plan and repeating
   // bills forward (all idempotent and cheap), plus the bell counts and the notification inbox
@@ -74,22 +75,17 @@ export default async function AppLayout({
             <Suspense>
               <LangSwitch />
             </Suspense>
-            <Link href="/profile" aria-label={t("nav.profile")} className="rounded-full md:hidden">
-              <Avatar name={me.display_name} src={profile?.avatar_url} className="size-8" />
-            </Link>
-            <div className="hidden items-center gap-2 border-l border-slate-200 pl-3 md:flex dark:border-slate-700">
-              <Link href="/profile" title={t("nav.profile")} className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 hover:bg-slate-100 dark:hover:bg-slate-800">
-                <Avatar name={me.display_name} src={profile?.avatar_url} className="size-8" />
-                <div className="leading-tight">
-                  <div className="max-w-32 truncate text-sm font-medium">{me.display_name}</div>
-                  <div className="text-xs text-slate-500">{roleLabel}</div>
-                </div>
-              </Link>
-              <form action={signOut}>
-                <button title={t("nav.signOut")} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
-                  <LogOut className="size-4" />
-                </button>
-              </form>
+            <div className="md:border-l md:border-slate-200 md:pl-2 dark:md:border-slate-700">
+              <AccountMenu
+                name={me.display_name}
+                avatar={profile?.avatar_url ?? null}
+                role={roleLabel}
+                messName={mess.name}
+                login={profile?.username ?? (user.email ? displayLogin(user.email) : null)}
+                billHref={isVirtual ? null : `/members/${me.id}`}
+                showSettings={can("settings")}
+                showAdmin={isSuperAdmin}
+              />
             </div>
           </div>
         </div>
