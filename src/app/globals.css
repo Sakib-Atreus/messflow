@@ -86,3 +86,72 @@ details[open] > .mf-sum::after { transform: rotate(-135deg) translateY(-1px); }
   .no-print { display: none !important; }
   body { background: white; color: black; }
 }
+
+/* Login / sign-up background: food doodles (rice, handi, fish, egg, chili, onion, tea, spoon and fork),
+   tinted with the brand green and faded out behind the form so it stays easy to read. */
+.food-pattern {
+  background-color: color-mix(in oklab, var(--color-brand-700) 13%, transparent);
+  -webkit-mask-image: url("/bg/food-doodles.svg"), radial-gradient(ellipse 60% 55% at 50% 50%, transparent 30%, #000 85%);
+  mask-image: url("/bg/food-doodles.svg"), radial-gradient(ellipse 60% 55% at 50% 50%, transparent 30%, #000 85%);
+  -webkit-mask-size: 260px 260px, 100% 100%;
+  mask-size: 260px 260px, 100% 100%;
+  -webkit-mask-repeat: repeat, no-repeat;
+  mask-repeat: repeat, no-repeat;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.dark .food-pattern {
+  background-color: color-mix(in oklab, var(--color-brand-400) 11%, transparent);
+}
+@media (max-width: 640px) {
+  /* phones: the form fills most of the screen, so keep the doodles a little smaller and lighter */
+  .food-pattern {
+    -webkit-mask-size: 210px 210px, 100% 100%;
+    mask-size: 210px 210px, 100% 100%;
+  }
+}
+
+/* Login page motion: the doodles drift slowly, the form rises in, steam rises from the dish, food chips bob.
+   Nothing moves for people who turn animations off on their phone or computer. */
+@keyframes mf-drift {
+  from { -webkit-mask-position: 0 0, 0 0; mask-position: 0 0, 0 0; }
+  to { -webkit-mask-position: 260px 260px, 0 0; mask-position: 260px 260px, 0 0; }
+}
+@keyframes mf-drift-sm {
+  from { -webkit-mask-position: 0 0, 0 0; mask-position: 0 0, 0 0; }
+  to { -webkit-mask-position: 210px 210px, 0 0; mask-position: 210px 210px, 0 0; }
+}
+.food-pattern { animation: mf-drift 140s linear infinite; }
+@media (max-width: 640px) { .food-pattern { animation-name: mf-drift-sm; } }
+
+@keyframes mf-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.mf-rise { animation: mf-rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+@keyframes mf-steam {
+  0% { opacity: 0; transform: translateY(6px) scaleY(0.7); }
+  35% { opacity: 0.65; }
+  100% { opacity: 0; transform: translateY(-10px) scaleY(1.15); }
+}
+.mf-steam > span {
+  display: block; width: 3px; height: 10px; border-radius: 9999px;
+  background: color-mix(in oklab, var(--color-slate-400) 70%, transparent);
+  animation: mf-steam 2.4s ease-in-out infinite;
+}
+.mf-steam > span:nth-child(2) { animation-delay: 0.5s; height: 12px; }
+.mf-steam > span:nth-child(3) { animation-delay: 1s; }
+
+@keyframes mf-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.mf-bob { animation: mf-bob 3.2s ease-in-out infinite; }
+
+/* the login card: frosted glass over the doodles */
+.auth-card {
+  background: color-mix(in oklab, white 82%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 20px 45px -20px color-mix(in oklab, var(--color-brand-900) 25%, transparent);
+}
+.dark .auth-card { background: color-mix(in oklab, var(--color-slate-900) 78%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .food-pattern, .mf-rise, .mf-steam > span, .mf-bob { animation: none; }
+}

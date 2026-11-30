@@ -91,7 +91,9 @@
     "newPassword": "New password",
     "passwordHint": "At least 6 characters",
     "confirmPassword": "Confirm new password",
-    "savePassword": "Save password"
+    "savePassword": "Save password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "onboarding": {
     "title": "Get started",
@@ -1026,5 +1028,32 @@
     "due": "Old due (from notebook)",
     "credit": "Old credit (from notebook)",
     "lineHelp": "From the mess notebook, before using the app"
+  },
+  "welcome": {
+    "morning": {
+      "title": "Good morning!",
+      "sub": "Had breakfast? Today's meals are ready to check."
+    },
+    "lunch": {
+      "title": "Lunch time",
+      "sub": "See what's cooking today."
+    },
+    "afternoon": {
+      "title": "Time for evening tea",
+      "sub": "Today's accounts at a glance."
+    },
+    "dinner": {
+      "title": "Dinner time",
+      "sub": "Today's meals and bazar, all up to date."
+    },
+    "night": {
+      "title": "Good night",
+      "sub": "Tomorrow's menu and meals are one tap away."
+    },
+    "headline1": "Meals, bazar and bills",
+    "headline2": "All in one app",
+    "p1": "Daily meals are added automatically",
+    "p2": "Everyone's bill is ready at month end",
+    "p3": "A simple page just for khala"
   }
 }

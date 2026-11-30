@@ -2,7 +2,8 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { AuthShell } from "@/components/auth-shell";
-import { btn, Card, Field, inputClass } from "@/components/ui";
+import { btn, Card, Field } from "@/components/ui";
+import { IconInput, PasswordInput } from "@/components/auth-inputs";
 import { signIn } from "@/lib/actions/auth";
 import { getSession } from "@/lib/mess";
 
@@ -14,14 +15,14 @@ export default async function LoginPage({ params }: { params: Promise<{ locale: 
   const t = await getTranslations("auth");
 
   return (
-    <AuthShell>
-      <Card title={t("login")}>
+    <AuthShell welcome>
+      <Card title={t("login")} className="auth-card">
         <ActionForm action={signIn} reset={false}>
           <Field label={t("emailOrUsername")}>
-            <input name="email" required autoComplete="username" autoCapitalize="none" className={inputClass} />
+            <IconInput icon="user" name="email" required autoComplete="username" autoCapitalize="none" />
           </Field>
           <Field label={t("password")}>
-            <input name="password" type="password" required autoComplete="current-password" className={inputClass} />
+            <PasswordInput name="password" required autoComplete="current-password" />
           </Field>
           <SubmitButton className={`${btn.primary} w-full py-2.5`}>{t("login")}</SubmitButton>
         </ActionForm>
