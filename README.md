@@ -78,6 +78,7 @@ designed to run entirely on free tiers (Vercel + Supabase).
 - Opening balance: when moving from a notebook, enter each person's old due or credit once (first month only)
 - Bazar entries, with the meal rate calculated from bazar only
 - Fixed costs (rent, gas, electricity, khala, internet…) split equally or with custom shares
+- **Seat rent (all bills included)**: one bill type for messes that charge a single amount per seat (rent, service charge, electricity, gas, water, internet, cook); equal or per seat, meals stay separate
 - Bills that repeat every month, and a choice of which bills a member joining mid-month pays
 - Deposits by cash, bKash or Nagad, with approval
 - Live balance per person, with dues and credits carried into the next month

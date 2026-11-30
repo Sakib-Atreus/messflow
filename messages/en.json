@@ -290,6 +290,7 @@
     "customHelp": "Enter each member's share. Total: {total}",
     "shares": "Shares",
     "categories": {
+      "seat": "Seat rent (all bills included)",
       "rent": "House rent",
       "electricity": "Electricity",
       "gas": "Gas",
@@ -324,7 +325,8 @@
     "startRepeat": "Repeat every month",
     "stopRepeat": "Stop repeating",
     "repeatOn": "Will repeat every month",
-    "repeatOff": "Won't repeat any more"
+    "repeatOff": "Won't repeat any more",
+    "seatHelp": "One amount per person for rent, service charge, electricity, gas, water, internet and the cook. Meal costs stay separate. If seats cost different amounts, choose \"Custom per member\"."
   },
   "report": {
     "title": "Monthly report",

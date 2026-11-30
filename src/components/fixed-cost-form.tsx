@@ -16,6 +16,7 @@ export function FixedCostForm({
   const t = useTranslations();
   const locale = useLocale();
   const [split, setSplit] = useState<"equal" | "custom">("equal");
+  const [category, setCategory] = useState<string>("rent");
   const [shares, setShares] = useState<Record<string, string>>({});
   const total = Object.values(shares).reduce((a, v) => a + (Number(v) || 0), 0);
 
@@ -25,6 +26,7 @@ export function FixedCostForm({
       onDone={() => {
         setShares({});
         setSplit("equal");
+        setCategory("rent");
         onSaved?.();
       }}
     >
@@ -34,8 +36,11 @@ export function FixedCostForm({
           <select
             name="category"
             className={inputClass}
-            defaultValue="rent"
-            onChange={(e) => PER_PERSON_CATEGORIES.includes(e.target.value) && setSplit("custom")}
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              if (PER_PERSON_CATEGORIES.includes(e.target.value)) setSplit("custom");
+            }}
           >
             {COST_CATEGORIES.map((c) => (
               <option key={c} value={c}>{t(`costs.categories.${c}`)}</option>
@@ -43,7 +48,7 @@ export function FixedCostForm({
           </select>
         </Field>
         <Field label={t("costs.titleField")}>
-          <input name="title" required className={inputClass} placeholder={t("costs.categories.rent")} />
+          <input name="title" required className={inputClass} placeholder={t(`costs.categories.${category as (typeof COST_CATEGORIES)[number]}`)} />
         </Field>
         <Field label={t("costs.split")}>
           <select name="split" value={split} onChange={(e) => setSplit(e.target.value as "equal" | "custom")} className={inputClass}>
@@ -52,6 +57,11 @@ export function FixedCostForm({
           </select>
         </Field>
       </div>
+      {category === "seat" && (
+        <p data-seat-help className="rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-900 dark:border-brand-900 dark:bg-brand-950/40 dark:text-brand-200">
+          {t("costs.seatHelp")}
+        </p>
+      )}
 
       {split === "equal" ? (
         <Field label={t("common.amount")}>

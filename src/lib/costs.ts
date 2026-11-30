@@ -1,6 +1,7 @@
 // Fixed-cost categories (shared by server pages and the client form, so it must not live in a "use client" file).
 export const COST_CATEGORIES = [
-  "rent", "service", "electricity", "gas", "water", "internet", "cook", "cleaner", "extra", "personal", "previous_due", "other",
+  // "seat": one amount for rent, service charge, electricity, gas, water, internet, cook… (meals stay separate)
+  "seat", "rent", "service", "electricity", "gas", "water", "internet", "cook", "cleaner", "extra", "personal", "previous_due", "other",
 ] as const;
 export type CostCategory = (typeof COST_CATEGORIES)[number];
 
