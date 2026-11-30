@@ -269,6 +269,7 @@ messflow/
 - [x] Members: "This week's menu" (read-only); khala's page: tomorrow's dishes (or her leave)
 - [x] Payment schedule → meals stop (Settings switch, off by default): per-member meal target, per-mess deadlines (7 / 10 / 15 / 20) and meal steps (1,000 / 2,000), 7 AM reminder on the deadline day and stop the next morning; approved payment turns meals back on; manual restart and per-member exemption
 - [x] Login page: food doodle background, time-of-day greeting, show/hide password, welcome panel on desktop
+- [x] Account menu on the avatar (profile, my bill, password, settings, sign out) on phone and desktop; Account card with sign out on Profile
 - [x] "Turn on notifications" banner after login (members, manager, khala); Later = 3 days
 - [x] Automatic checks on GitHub (typecheck, lint, database tests, build), Dependabot security updates, browser tests in `tests/e2e/`
 - [ ] Manager handover

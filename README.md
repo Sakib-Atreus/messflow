@@ -110,6 +110,7 @@ designed to run entirely on free tiers (Vercel + Supabase).
 - Bangla (default) and English
 - Light, dark and system themes
 - Profile photos
+- Account menu (tap your avatar): your name, role and login, quick links (profile, your bill, password, settings) and Sign out, on phones and computers; Sign out is also on the Profile page
 - Undo for deletes
 - Setup checklist for new managers
 - Installable PWA with offline shell
