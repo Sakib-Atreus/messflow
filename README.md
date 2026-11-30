@@ -44,6 +44,7 @@ designed to run entirely on free tiers (Vercel + Supabase).
 - [Installing on phones](#installing-on-phones)
 - [Project structure](#project-structure)
 - [Scripts](#scripts)
+- [Backups](#backups)
 - [Testing](#testing)
 - [Dependency updates (Dependabot)](#dependency-updates-dependabot)
 
@@ -139,8 +140,8 @@ balance     = carried in + deposits − meal cost − your share of fixed costs
 | **Super admin** | `pnpm admin:create` | Every mess and user: approve messes, create managers, open any mess, reset passwords, block accounts |
 | **Manager** | Created by the super admin, or a new-mess request the super admin approves | Everything in their mess, including custom roles, settings and resetting a member's forgotten password |
 | **Custom role** | Given by the manager | Only the ticked permissions: meals, bazar, deposits, fixed costs, members, bazar duty, notices, close month, settings |
-| **Member** | Added by the manager, or invite code + approval | Own meals and guests before the cutoff, submit payments, offer "I'll cook" on khala's leave days, tick bazar items as bought, view the mess's numbers |
-| **Cook (khala)** | Created by the manager (Members → Cook / Khala) | One view-only page: today's meal counts, the menu, the manager's note, leave days, and "Need from bazar" (tap items, write, or send a voice message). Not a member: no meals, bills or balance |
+| **Member** | Added by the manager, or invite code + approval | Own meals and guests before the cutoff, submit payments, offer "I'll cook" on khala's leave days, tick bazar items as bought, view the mess's numbers; if the mess uses the payment schedule, meals stop when a deadline is missed until the payment is approved |
+| **Cook (khala)** | Created by the manager (Members → Cook / Khala) | One view-only page: today's meal counts, the menu (and tomorrow's dishes), the manager's note, leave days, and "Need from bazar" (tap items, write, or send a voice message). Not a member: no meals, bills or balance |
 
 New sign-ups can do nothing until they are approved: by the super admin for a new mess, or by the manager for a join request.
 
@@ -226,7 +227,7 @@ The Android app needs no new build: it loads the website, so it updates with eve
 |---|---|---|
 | `pg_cron` daily meals | 00:05 Bangladesh time | Creates each active member's meals for the day |
 | Vercel cron `/api/cron/daily` | 00:10 Bangladesh time | Backup for the above; also keeps the free Supabase project from pausing |
-| `pg_cron` → `/api/cron/notify` | Every 10 minutes | Reminders below, weekly bazar duty, repeating bills for the new month |
+| `pg_cron` → `/api/cron/notify` | Every 10 minutes | Reminders below, weekly bazar duty, repeating bills for the new month, the payment schedule check (from 7 AM) |
 
 Reminders (times and on/off are set per mess in **Settings**):
 
@@ -241,8 +242,10 @@ Reminders (times and on/off are set per mess in **Settings**):
 | Khala's leave marked or cancelled | Every member |
 | "I'll cook" offer / approved / rejected | Managers / every member / that member |
 | Khala needs something from the bazar | Managers and whoever has bazar duty today or tomorrow |
+| Payment schedule: "pay today or meals stop tomorrow" (deadline day, 7 AM) | Members still short, plus one summary to collectors |
+| Meals stopped (the morning after a missed deadline) / meals back on (payment approved) | That member, and collectors when meals stop |
 
-Each member turns notifications on once per device under **More → Notifications**. Every notification is also kept in the in-app bell inbox.
+After login the dashboard asks once to turn notifications on (one tap, then **Allow**); they can be changed any time under **More → Notifications**. Every notification is also kept in the in-app bell inbox.
 
 ## Installing on phones
 
