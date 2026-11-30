@@ -90,7 +90,7 @@ details[open] > .mf-sum::after { transform: rotate(-135deg) translateY(-1px); }
 /* Login / sign-up background: food doodles (rice, handi, fish, egg, chili, onion, tea, spoon and fork),
    tinted with the brand green and faded out behind the form so it stays easy to read. */
 .food-pattern {
-  background-color: color-mix(in oklab, var(--color-brand-700) 13%, transparent);
+  background-color: color-mix(in oklab, var(--color-brand-700) 11%, transparent);
   -webkit-mask-image: url("/bg/food-doodles.svg"), radial-gradient(ellipse 60% 55% at 50% 50%, transparent 30%, #000 85%);
   mask-image: url("/bg/food-doodles.svg"), radial-gradient(ellipse 60% 55% at 50% 50%, transparent 30%, #000 85%);
   -webkit-mask-size: 260px 260px, 100% 100%;
@@ -101,7 +101,7 @@ details[open] > .mf-sum::after { transform: rotate(-135deg) translateY(-1px); }
   mask-composite: intersect;
 }
 .dark .food-pattern {
-  background-color: color-mix(in oklab, var(--color-brand-400) 11%, transparent);
+  background-color: color-mix(in oklab, var(--color-brand-300) 9%, transparent);
 }
 @media (max-width: 640px) {
   /* phones: the form fills most of the screen, so keep the doodles a little smaller and lighter */
@@ -143,14 +143,42 @@ details[open] > .mf-sum::after { transform: rotate(-135deg) translateY(-1px); }
 @keyframes mf-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 .mf-bob { animation: mf-bob 3.2s ease-in-out infinite; }
 
-/* the login card: frosted glass over the doodles */
+/* login / sign-up background: one calm brand look per theme (no competing colours) */
+.auth-bg {
+  background:
+    radial-gradient(70rem 36rem at 0% -10%, color-mix(in oklab, var(--color-brand-300) 38%, transparent), transparent 62%),
+    radial-gradient(60rem 34rem at 110% 115%, color-mix(in oklab, var(--color-brand-200) 45%, transparent), transparent 60%),
+    linear-gradient(180deg, #f3faf5 0%, #fbfdfb 55%, #f4faf6 100%);
+}
+.dark .auth-bg {
+  background:
+    radial-gradient(42rem 30rem at 50% 42%, color-mix(in oklab, var(--color-brand-600) 22%, transparent), transparent 70%),
+    radial-gradient(60rem 34rem at 0% -10%, color-mix(in oklab, var(--color-brand-800) 45%, transparent), transparent 60%),
+    linear-gradient(180deg, #06170e 0%, #04110a 60%, #030d08 100%);
+}
+@media (min-width: 1024px) {
+  /* wide screens: the spotlight sits behind the form on the right */
+  .dark .auth-bg {
+    background:
+      radial-gradient(40rem 30rem at 72% 48%, color-mix(in oklab, var(--color-brand-600) 22%, transparent), transparent 70%),
+      radial-gradient(60rem 34rem at 0% -10%, color-mix(in oklab, var(--color-brand-800) 45%, transparent), transparent 60%),
+      linear-gradient(180deg, #06170e 0%, #04110a 60%, #030d08 100%);
+  }
+}
+
+/* the login card: clearly lifted off the background in both themes */
 .auth-card {
-  background: color-mix(in oklab, white 82%, transparent);
+  background: color-mix(in oklab, white 92%, transparent);
+  border-color: color-mix(in oklab, var(--color-brand-200) 70%, var(--color-slate-200));
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  box-shadow: 0 20px 45px -20px color-mix(in oklab, var(--color-brand-900) 25%, transparent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 24px 56px -24px color-mix(in oklab, var(--color-brand-800) 38%, transparent);
 }
-.dark .auth-card { background: color-mix(in oklab, var(--color-slate-900) 78%, transparent); }
+.dark .auth-card {
+  background: color-mix(in oklab, #0b1d13 88%, transparent);
+  border-color: color-mix(in oklab, var(--color-brand-400) 22%, transparent);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.02), 0 28px 64px -28px rgb(0 0 0 / 0.8), 0 0 48px -12px color-mix(in oklab, var(--color-brand-500) 22%, transparent);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .food-pattern, .mf-rise, .mf-steam > span, .mf-bob { animation: none; }
@@ -158,3 +186,16 @@ details[open] > .mf-sum::after { transform: rotate(-135deg) translateY(-1px); }
 
 /* Settings: the payment schedule is faded while "stop meals when payments are late" is off */
 .pay-card:has(input[name="auto_stop_meals"]:not(:checked)) [data-pay-plan] { opacity: 0.55; }
+
+/* dark login: fields and small tiles in the same green-black as the card (not the app's navy) */
+.dark .auth-card input,
+.dark .auth-card select,
+.dark .auth-card textarea {
+  background-color: #061209;
+  border-color: color-mix(in oklab, var(--color-brand-400) 20%, var(--color-slate-700));
+}
+.dark .auth-card input:focus { border-color: var(--color-brand-500); }
+.dark .auth-bg .auth-tile {
+  background-color: color-mix(in oklab, #0b1d13 85%, transparent);
+  --tw-ring-color: color-mix(in oklab, var(--color-brand-400) 20%, transparent);
+}

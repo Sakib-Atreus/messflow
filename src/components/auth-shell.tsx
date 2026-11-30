@@ -29,11 +29,9 @@ export async function AuthShell({ children, welcome = false }: { children: React
     </div>
   );
   return (
-    <div className="relative min-h-dvh overflow-hidden">
-      {/* kitchen feel: slowly drifting food doodles (faded behind the form), a green glow on top, a warm turmeric glow below */}
+    <div className="auth-bg relative min-h-dvh overflow-hidden">
+      {/* brand-coloured background (soft green light) with slowly drifting food doodles, faded behind the form */}
       <div aria-hidden className="food-pattern pointer-events-none absolute inset-0" />
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-40 h-96 bg-gradient-to-b from-brand-200/60 to-transparent blur-3xl dark:from-brand-900/40" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-32 -right-24 size-96 rounded-full bg-amber-200/50 blur-3xl dark:bg-amber-500/10" />
 
       <main
         className={cn(
@@ -61,7 +59,7 @@ export async function AuthShell({ children, welcome = false }: { children: React
             </ul>
             <div aria-hidden className="mt-10 flex gap-3 text-3xl">
               {["🍚", "🐟", "🥚", "🌶️", "🧅", "☕"].map((e, i) => (
-                <span key={e} className="mf-bob grid size-14 place-items-center rounded-2xl bg-white/70 shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-900/60 dark:ring-slate-800" style={{ animationDelay: `${i * 0.35}s` }}>
+                <span key={e} className="auth-tile mf-bob grid size-14 place-items-center rounded-2xl bg-white/70 shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-900/60 dark:ring-slate-800" style={{ animationDelay: `${i * 0.35}s` }}>
                   {e}
                 </span>
               ))}

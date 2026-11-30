@@ -35,7 +35,7 @@ export function MealGreeting({ size = "sm" }: { size?: "sm" | "lg" }) {
   const lg = size === "lg";
   return (
     <div data-greeting={slot?.key ?? ""} className={cn("flex items-center gap-3", lg && "gap-4", !slot && "invisible")} aria-live="polite">
-      <span className={cn("relative grid shrink-0 place-items-center rounded-2xl bg-white/80 shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-900/70 dark:ring-slate-800", lg ? "size-16 text-4xl" : "size-12 text-2xl")}>
+      <span className={cn("auth-tile relative grid shrink-0 place-items-center rounded-2xl bg-white/80 shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-900/70 dark:ring-slate-800", lg ? "size-16 text-4xl" : "size-12 text-2xl")}>
         {steam && (
           <span aria-hidden className="mf-steam absolute -top-3 left-1/2 flex -translate-x-1/2 gap-1">
             <span /> <span /> <span />
