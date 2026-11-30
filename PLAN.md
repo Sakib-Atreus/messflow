@@ -167,6 +167,7 @@ member_month_bills  (month_id, member_id, meals, meal_cost, fixed_share,
 opening_balances    (id, mess_id, member_id UNIQUE, month, amount,  -- + is owed, - owes
                      updated_by, updated_at)
 weekly_menus        (id, mess_id, weekday 0-6, breakfast, lunch, dinner)  -- repeats weekly
+-- messes.auto_stop_meals + pay_* (schedule); mess_members.meal_target, meals_stopped_at, meal_stop_exempt; meals.stopped
 notices             (id, mess_id, title, body, pinned, created_by)
 complaints          (id, mess_id, member_id null, body, status, anonymous)
 push_subscriptions  (id, user_id, endpoint, keys)
@@ -266,6 +267,8 @@ messflow/
 - [x] Opening balance from the old notebook (first month only, then locked)
 - [x] Weekly menu (Sat → Fri, repeats every week); a day's own menu wins meal by meal
 - [x] Members: "This week's menu" (read-only); khala's page: tomorrow's dishes (or her leave)
+- [x] Payment schedule → meals stop (Settings switch, off by default): per-member meal target, per-mess deadlines (7 / 10 / 15 / 20) and meal steps (1,000 / 2,000), 7 AM reminder on the deadline day and stop the next morning; approved payment turns meals back on; manual restart and per-member exemption
+- [x] Login page: food doodle background, time-of-day greeting, show/hide password, welcome panel on desktop
 - [x] "Turn on notifications" banner after login (members, manager, khala); Later = 3 days
 - [x] Automatic checks on GitHub (typecheck, lint, database tests, build), Dependabot security updates, browser tests in `tests/e2e/`
 - [ ] Manager handover

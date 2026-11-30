@@ -116,7 +116,7 @@ function virtualMember(mess: Mess, name: string): Membership {
   return {
     id: VIRTUAL_ID, mess_id: mess.id, user_id: null, display_name: name, phone: null, role: "manager", role_id: null,
     room: null, status: "active", joined_on: mess.created_at.slice(0, 10), left_on: null,
-    default_breakfast: false, default_lunch: false, default_dinner: false, claim_code: null,
+    default_breakfast: false, default_lunch: false, default_dinner: false, claim_code: null, meals_stopped_at: null, meal_stop_exempt: false, meal_target: null,
     mess, mess_role: null,
   };
 }

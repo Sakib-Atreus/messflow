@@ -19,6 +19,9 @@ import { mealWallet } from "@/lib/meal-wallet";
 import { MealMoneyCard, MealMoneyOverview } from "@/components/meal-money";
 import { SetupChecklist } from "@/components/setup-checklist";
 import { PushPrompt } from "@/components/push-prompt";
+import { MealStopBanner } from "@/components/meal-stop-banner";
+import { resumeShortfall } from "@/lib/notify";
+import { dayOf, nextDeadline, planOf, shortBy } from "@/lib/pay-plan";
 import { menuLine } from "@/components/menu-card";
 import { getDayMenu } from "@/lib/menu";
 import { LeaveBanner } from "@/components/leave-banner";
@@ -222,6 +225,26 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
         <Badge tone={isStaff ? "blue" : "slate"}>{roleLabel}</Badge>
       </div>
 
+      {me.meals_stopped_at && <MealStopBanner owe={resumeShortfall(mess, me, mine, today)} />}
+      {/* on the payment schedule: what's still needed for the next deadline */}
+      {mess.auto_stop_meals && !me.meals_stopped_at && me.meal_target !== null && mine && (() => {
+        const plan = planOf(mess);
+        const stage = nextDeadline(plan, Number(today.slice(8, 10)));
+        const owe = stage ? shortBy(stage, plan, mine, Number(me.meal_target)) : 0;
+        if (!stage || owe <= 0.5) return null;
+        return (
+          <Link href="/deposits" data-next-pay>
+            <Alert tone="amber" className="flex items-center gap-3">
+              <Wallet className="size-5 shrink-0" />
+              <span>
+                <b>{t("mealStop.nextPay", { amount: fmtMoney(locale, owe), day: fmtNumber(locale, dayOf(plan, stage)) })}</b>{" "}
+                <span className="opacity-80">- {t("mealStop.nextPayHelp")}</span>
+              </span>
+            </Alert>
+          </Link>
+        );
+      })()}
+
       {!isVirtual && <PushPrompt vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null} />}
 
       {setup && <SetupChecklist messId={mess.id} steps={setup} />}
@@ -261,7 +284,8 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
 
       {showCarryWarning && <Alert>{t("dashboard.carryWarning")}</Alert>}
 
-      {myWallet && (myWallet.status === "low" || myWallet.status === "out") && (
+      {/* the red "meals stopped" banner at the top already says the money ran out */}
+      {myWallet && (myWallet.status === "low" || (myWallet.status === "out" && !me.meals_stopped_at)) && (
         <Link href={`/members/${me.id}`} className="block">
           <Alert tone={myWallet.status === "out" ? "red" : "amber"} className="flex items-center gap-3">
             <Wallet className="size-5 shrink-0" />
@@ -321,7 +345,7 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
                   date={today}
                   kind={k}
                   on={myToday[k]}
-                  locked={!can("meals") && (isPastCutoff(today, mess[`${k}_cutoff`]) || closed(today, k))}
+                  locked={!can("meals") && (!!me.meals_stopped_at || isPastCutoff(today, mess[`${k}_cutoff`]) || closed(today, k))}
                 />
               ))}
             </div>
@@ -331,7 +355,7 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
                 date={today}
                 kinds={kinds}
                 counts={{ breakfast: myToday.guest_breakfast, lunch: myToday.guest_lunch, dinner: myToday.guest_dinner }}
-                lockedKinds={can("meals") ? [] : kinds.filter((k) => isPastCutoff(today, mess[`${k}_cutoff`]) || closed(today, k))}
+                lockedKinds={can("meals") ? [] : kinds.filter((k) => !!me.meals_stopped_at || isPastCutoff(today, mess[`${k}_cutoff`]) || closed(today, k))}
               />
             </div>
             {todayMenu && (

@@ -82,6 +82,7 @@ designed to run entirely on free tiers (Vercel + Supabase).
 - Deposits by cash, bKash or Nagad, with approval
 - Live balance per person, with dues and credits carried into the next month
 - **Meal money tracker**: how long each member's paid money will last, with a chart, warnings and a suggested amount to pay
+- **Payment schedule with meal stop** (optional, Settings): each member gets a monthly meal target (e.g. ৳3,000). By default all dues (rent, bills, old dues) are due by the 7th, dues + ৳1,000 by the 10th, dues + ৳2,000 by the 15th and the full target by the 20th; each mess can change the days and amounts. On a deadline day at 7 AM anyone short gets a reminder; the next morning their upcoming meals stop and they can't turn them on. As soon as a payment is approved and covers the deadline, meals start again. The manager can turn them back on by hand or exempt a member; members without a target are never stopped. All targets are set on one screen: **Members → Meal targets** (fill everyone with the same amount in one tap)
 
 **Monthly sheet**
 - A full-month view like a spreadsheet: Meals, Bazar, Bills, Payments and Money tabs
@@ -282,6 +283,7 @@ tests/e2e/                Browser tests (pnpm test:e2e)
 | `pnpm build` / `pnpm start` | Production build and server |
 | `pnpm lint` / `pnpm typecheck` | ESLint / TypeScript |
 | `pnpm test:db` | Database tests in an in-memory Postgres (PGlite). No Docker or Supabase needed |
+| `pnpm test:unit` | Unit tests for pure rules (the payment schedule) |
 | `pnpm test:e2e [names…]` | Browser tests against a running app and the **development** database (see Testing) |
 | `pnpm db:migrate` | Apply new migrations to the database in `DATABASE_URL` |
 | `pnpm admin:create` | Create or promote the super admin |

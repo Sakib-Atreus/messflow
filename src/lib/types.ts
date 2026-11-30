@@ -41,6 +41,15 @@ export type Mess = {
   new_member_breakfast: boolean;
   new_member_lunch: boolean;
   new_member_dinner: boolean;
+  /** stop a member's meals when their meal money runs out (Settings) */
+  auto_stop_meals: boolean;
+  /** payment schedule (day of month, and meal money asked at the two middle deadlines) */
+  pay_due_day: number;
+  pay_step1_day: number;
+  pay_step1_amount: number;
+  pay_step2_day: number;
+  pay_step2_amount: number;
+  pay_full_day: number;
 };
 
 export type Member = {
@@ -59,6 +68,12 @@ export type Member = {
   default_lunch: boolean;
   default_dinner: boolean;
   claim_code: string | null;
+  /** set while meals are stopped because the meal money ran out */
+  meals_stopped_at: string | null;
+  /** never stop this member's meals automatically */
+  meal_stop_exempt: boolean;
+  /** this member's monthly meal money target (null = not on the schedule, never stopped) */
+  meal_target: number | null;
 };
 
 export type Meal = {

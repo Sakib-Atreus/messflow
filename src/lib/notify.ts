@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/server";
 import { addDays, cutoffTime, dhakaMinutes, intervalToMinutes, monthEnd, monthStart, todayDhaka } from "@/lib/dates";
 import { mealWallet } from "@/lib/meal-wallet";
-import { fmtDate, fmtMoney, fmtTime } from "@/lib/format";
+import { fmtDate, fmtMoney, fmtNumber, fmtTime } from "@/lib/format";
+import { dayOf, dueToday, lastPassed, planOf, shortBy, stageForResume, type PayStage } from "@/lib/pay-plan";
 import { activeOn, effectiveMeal, getMonthSummary, mealKinds, weightedMeals } from "@/lib/queries";
 import { pushEnabled, pushToUsers, type T } from "@/lib/push";
 import type { Meal, Member, Mess, PaymentMethod, Permission } from "@/lib/types";
@@ -21,16 +22,140 @@ async function claim(admin: SupabaseClient, messId: string, kind: string, key: s
   return (data?.length ?? 0) > 0;
 }
 
+// ---------------------------------------------------------------- payment schedule → meals stop
+const PAY_CHECK_FROM = 7 * 60; // deadline-day warnings and the stop check, from 7 AM
+
+/**
+ * Once a day from 7 AM, in messes that turned it on (Settings), for members who have a meal target:
+ * - on a deadline day: "pay {amount} today or your meals stop tomorrow" to anyone short, and one summary to
+ *   the people who collect money;
+ * - the day after a deadline: anyone still short has their meals stopped (and is told why).
+ * Exempt members are skipped. Runs even when push isn't set up (the in-app inbox still gets the messages).
+ */
+export async function runMealStops(admin: SupabaseClient, today: string, minutes: number) {
+  if (minutes < PAY_CHECK_FROM) return [];
+  const log: string[] = [];
+  const dom = Number(today.slice(8, 10));
+  const month = monthStart(today);
+  const { data: messes } = await admin.from("messes").select("*").eq("auto_stop_meals", true);
+  for (const mess of (messes ?? []) as Mess[]) {
+    const plan = planOf(mess);
+    const warnStage = dueToday(plan, dom);
+    const stopStage = lastPassed(plan, dom);
+    const warn = warnStage && (await claim(admin, mess.id, "pay-warn", `${month}:${warnStage}`));
+    const stop = stopStage && (await claim(admin, mess.id, "pay-stop", `${month}:${stopStage}`));
+    if (!warn && !stop) continue;
+    const [summary, { data: members }] = await Promise.all([
+      getMonthSummary(admin, mess.id, month),
+      admin.from("mess_members").select("*").eq("mess_id", mess.id).eq("status", "active").eq("meal_stop_exempt", false).not("meal_target", "is", null),
+    ]);
+    const shortOf = (m: Member, stage: PayStage) => {
+      const row = summary.members.find((x) => x.member_id === m.id);
+      return row ? shortBy(stage, plan, row, m.meal_target === null ? null : Number(m.meal_target)) : 0;
+    };
+    const collectors = await usersWithPerm(mess.id, "deposits");
+
+    if (warn && warnStage) {
+      const day = dayOf(plan, warnStage);
+      const short = ((members ?? []) as Member[]).filter((m) => activeOn(m, today) && shortOf(m, warnStage) > 0.5);
+      for (const m of short) {
+        const amount = shortOf(m, warnStage);
+        await pushToUsers([m.user_id], null, (t, { locale }) => ({
+          title: t("push.payTodayTitle"),
+          body: t("push.payTodayBody", { amount: fmtMoney(locale, amount), day: fmtNumber(locale, day) }),
+          url: `/${locale}/deposits`,
+          tag: "meal-money",
+        }));
+      }
+      if (short.length) {
+        await pushToUsers(collectors, "deposits", (t, { locale }) => ({
+          title: t("push.payTodayMgrTitle", { count: short.length, day: fmtNumber(locale, day) }),
+          body: short.map((m) => `${m.display_name}: ${fmtMoney(locale, shortOf(m, warnStage))}`).join(", "),
+          url: `/${locale}/members`,
+          tag: `pay-warn-${warnStage}`,
+        }));
+      }
+      log.push(`${mess.name}: pay warning (${warnStage}) → ${short.length}`);
+    }
+
+    if (stop && stopStage) {
+      const day = dayOf(plan, stopStage);
+      let stopped = 0;
+      for (const m of (members ?? []) as Member[]) {
+        if (m.meals_stopped_at || !activeOn(m, today)) continue;
+        const amount = shortOf(m, stopStage);
+        if (amount <= 0.5) continue;
+        const { error } = await admin.rpc("stop_member_meals", { p_member: m.id });
+        if (error) { console.error("[messflow] stop meals:", error.message); continue; }
+        stopped++;
+        await pushToUsers([m.user_id], null, (t, { locale }) => ({
+          title: t("push.mealStoppedTitle"),
+          body: t("push.mealStoppedBody", { owe: fmtMoney(locale, amount), day: fmtNumber(locale, day) }),
+          url: `/${locale}/deposits`,
+          tag: "meal-money",
+        }));
+        await pushToUsers(collectors.filter((id) => id !== m.user_id), "deposits", (t, { locale }) => ({
+          title: t("push.mealStoppedMgrTitle", { name: m.display_name }),
+          body: t("push.mealStoppedMgrBody", { name: m.display_name, owe: fmtMoney(locale, amount), day: fmtNumber(locale, day) }),
+          url: `/${locale}/members`,
+          tag: `meal-stop-${m.id}`,
+        }));
+      }
+      log.push(`${mess.name}: meals stopped (${stopStage}) → ${stopped}`);
+    }
+  }
+  return log;
+}
+
+/** How much a stopped member still needs to pay to get meals back (0 = enough), using the current deadline. */
+export function resumeShortfall(mess: Mess, member: Member, row: { fixed_share: number; carry_in: number; deposits: number } | undefined, today: string) {
+  if (!row) return 0;
+  const plan = planOf(mess);
+  return shortBy(stageForResume(plan, Number(today.slice(8, 10))), plan, row, member.meal_target === null ? null : Number(member.meal_target));
+}
+
+/**
+ * After a payment is approved: if this member's meals were stopped and they've now paid what the current
+ * deadline asks for, turn their meals back on (normal pattern) and tell them. Returns true when meals came back.
+ */
+export async function resumeMealsIfPaid(memberId: string): Promise<boolean> {
+  const admin = createAdminClient();
+  const { data: m } = await admin.from("mess_members").select("*").eq("id", memberId).maybeSingle();
+  if (!m?.meals_stopped_at) return false;
+  const { data: mess } = await admin.from("messes").select("*").eq("id", m.mess_id).single();
+  const today = todayDhaka();
+  const summary = await getMonthSummary(admin, m.mess_id, monthStart(today));
+  const row = summary.members.find((x) => x.member_id === m.id);
+  if (!row || resumeShortfall(mess as Mess, m as Member, row, today) > 0.5) return false;
+  const { error } = await admin.rpc("resume_member_meals", { p_member: m.id });
+  if (error) throw error;
+  await notifyMealsResumed(m.user_id);
+  return true;
+}
+
+export async function notifyMealsResumed(userId: string | null) {
+  await pushToUsers([userId], null, (t, { locale }) => ({
+    title: t("push.mealResumedTitle"),
+    body: t("push.mealResumedBody"),
+    url: `/${locale}/meals`,
+    tag: "meal-money",
+  }));
+}
+
 // ---------------------------------------------------------------- scheduled (every 10 min)
 export async function runScheduledNotifications(now = new Date()) {
   await cleanupOldVoice().catch((e) => console.error("[messflow] voice cleanup:", e));
-  if (!pushEnabled()) return { skipped: "push not configured" };
   const admin = createAdminClient();
   const today = todayDhaka(now);
   const minutes = dhakaMinutes(now);
+  const stops = await runMealStops(createAdminClient(), today, minutes).catch((e) => {
+    console.error("[messflow] meal stops:", e);
+    return [] as string[];
+  });
+  if (!pushEnabled()) return { skipped: "push not configured", stops };
   await weeklyBackupReminder(admin, now, minutes).catch((e) => console.error("[messflow] backup reminder:", e));
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
-  const log: string[] = [];
+  const log: string[] = [...stops];
 
   const { data: messes } = await admin.from("messes").select("*");
   for (const mess of (messes ?? []) as Mess[]) {
@@ -113,6 +238,7 @@ export async function runScheduledNotifications(now = new Date()) {
           deposits: (depRows ?? []).filter((d) => d.member_id === member.id), mealsByDay,
         });
         if (w.status !== "low" && w.status !== "out") continue;
+        if (w.status === "out" && member.meals_stopped_at) continue;
         if (!(await claim(admin, mess.id, "mealmoney", `${month}:${member.id}:${w.status}`))) continue;
         sent += await pushToUsers([member.user_id], "dues", (t, { locale }) => ({
           title: w.status === "out" ? t("push.mealOutTitle") : t("push.mealLowTitle"),

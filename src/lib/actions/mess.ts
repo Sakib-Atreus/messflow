@@ -7,10 +7,11 @@ import { getLocale } from "next-intl/server";
 import { redirect } from "@/i18n/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getContext, getSession, MESS_COOKIE } from "@/lib/mess";
+import { validPlan } from "@/lib/pay-plan";
 import { toErrorKey, type ActionResult } from "@/lib/errors";
 import { isValidDate, monthStart, todayDhaka } from "@/lib/dates";
 import type { DepositStatus, MealKind, PaymentMethod } from "@/lib/types";
-import { notifyDepositReviewed, notifyDepositSubmitted, notifyJoinRequest, notifyMessRequest, notifyMonthClosedBackup } from "@/lib/notify";
+import { notifyDepositReviewed, notifyDepositSubmitted, notifyJoinRequest, notifyMessRequest, notifyMonthClosedBackup, resumeMealsIfPaid } from "@/lib/notify";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const num = (fd: FormData, k: string) => Number(String(fd.get(k) ?? "").replace(/,/g, ""));
@@ -163,9 +164,10 @@ export async function addDeposit(_: ActionResult, fd: FormData): Promise<ActionR
   const isStaff = can("deposits");
   const amount = num(fd, "amount");
   if (!(amount > 0)) return { error: "INVALID_INPUT" };
+  const memberId = isStaff && str(fd, "member_id") ? str(fd, "member_id") : me.id;
   const { error } = await supabase.from("deposits").insert({
     mess_id: mess.id,
-    member_id: isStaff && str(fd, "member_id") ? str(fd, "member_id") : me.id,
+    member_id: memberId,
     date: date(fd, "date"),
     amount,
     method: (str(fd, "method") || "cash") as PaymentMethod,
@@ -180,17 +182,24 @@ export async function addDeposit(_: ActionResult, fd: FormData): Promise<ActionR
   if (!isStaff) {
     const method = (str(fd, "method") || "cash") as PaymentMethod;
     after(() => notifyDepositSubmitted(mess.id, me.display_name, amount, method));
+  } else {
+    // recorded by the manager = approved: meals stopped for lack of money come back on if this covers it
+    await resumeMealsIfPaid(memberId).catch((e) => console.error("[messflow] resume meals:", e));
   }
   return done();
 }
 
 export async function reviewDeposit(id: string, status: Exclude<DepositStatus, "pending">): Promise<ActionResult> {
   const { supabase, user } = await getContext();
-  const { error } = await supabase
+  const { data: dep, error } = await supabase
     .from("deposits")
     .update({ status, reviewed_by: user.id, reviewed_at: new Date().toISOString() })
-    .eq("id", id);
+    .eq("id", id)
+    .select("member_id")
+    .maybeSingle();
   if (error) return { error: toErrorKey(error) };
+  // approved: meals stopped for lack of money come back on if this payment covers it
+  if (status === "approved" && dep?.member_id) await resumeMealsIfPaid(dep.member_id).catch((e) => console.error("[messflow] resume meals:", e));
   after(() => notifyDepositReviewed(id));
   return done();
 }
@@ -284,6 +293,12 @@ const hhmmToMin = (v: string, fallback: number) => {
 
 export async function updateMessSettings(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const { supabase, mess } = await getContext();
+  // payment schedule for stopping meals: days in order, the last one by the 28th
+  const plan = {
+    dueDay: Number(str(fd, "pay_due_day")), step1Day: Number(str(fd, "pay_step1_day")), step1Amount: num(fd, "pay_step1_amount"),
+    step2Day: Number(str(fd, "pay_step2_day")), step2Amount: num(fd, "pay_step2_amount"), fullDay: Number(str(fd, "pay_full_day")),
+  };
+  if (fd.has("pay_due_day") && !validPlan(plan)) return { error: "PAY_PLAN_ORDER" };
   const { error } = await supabase
     .from("messes")
     .update({
@@ -298,6 +313,11 @@ export async function updateMessSettings(_: ActionResult, fd: FormData): Promise
       dinner_cutoff: toInterval(str(fd, "dinner_cutoff")),
       meal_rate_rounding: str(fd, "meal_rate_rounding") === "sheet" ? "sheet" : "exact",
       low_meal_days: Math.min(5, Math.max(2, Number(str(fd, "low_meal_days")) || 3)),
+      auto_stop_meals: bool(fd, "auto_stop_meals"),
+      ...(fd.has("pay_due_day") && {
+        pay_due_day: plan.dueDay, pay_step1_day: plan.step1Day, pay_step1_amount: plan.step1Amount,
+        pay_step2_day: plan.step2Day, pay_step2_amount: plan.step2Amount, pay_full_day: plan.fullDay,
+      }),
       dues_reminder_day: str(fd, "dues_reminder_day") === "off" ? null : Math.min(6, Math.max(0, Number(str(fd, "dues_reminder_day")) || 0)),
       dues_reminder_time: hhmmToMin(str(fd, "dues_reminder_time"), 600),
       duty_reminder_time: str(fd, "duty_reminder_on") === "on" ? hhmmToMin(str(fd, "duty_reminder_time"), 1200) : null,

@@ -15,6 +15,7 @@ let pass = 0, fail = 0; const ok = (n, c, x = "") => { c ? pass++ : fail++; cons
     const seen = []; p.on("response", async (r) => { if (r.request().resourceType() === "document" || r.request().headers()["rsc"] || r.request().headers()["next-action"]) { const t = await r.text().catch(() => ""); if (t.includes("Secret Name Tmp")) seen.push(r.url()); } });
     await p.goto(BASE + "/en/login"); await p.fill('input[name="email"]', `zz.temp.${tag}`); await p.fill('input[name="password"]', "temp-1234");
     await p.click('button[type="submit"]'); await p.waitForURL((x) => !x.pathname.endsWith("/login")); await p.waitForLoadState("networkidle");
+    await p.waitForURL((u) => u.pathname.endsWith("/change-password"), { timeout: 15000 }).catch(() => {});
     ok("after sign-in a temporary-password account ends on Change password", p.url().endsWith("/en/change-password"), p.url());
     for (const path of ["/en/dashboard", "/en/meals", "/en/members"]) {
       await p.goto(BASE + path, { waitUntil: "networkidle" });

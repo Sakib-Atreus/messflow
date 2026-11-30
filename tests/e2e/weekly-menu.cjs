@@ -105,8 +105,9 @@ const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : 
     // clearing a weekday removes it
     await r.locator(`dialog[open] input[name="${wdT}_lunch"]`).fill("");
     await r.locator("dialog[open]").getByRole("button", { name: "সাপ্তাহিক মেনু সেভ করুন" }).click();
-    await r.waitForTimeout(2500);
-    const { data: rows2 } = await admin.from("weekly_menus").select("weekday").eq("mess_id", mess.id);
+    // wait for the save (up to 10 s) instead of a fixed pause
+    let rows2 = [];
+    for (let i = 0; i < 20; i++) { await r.waitForTimeout(500); rows2 = (await admin.from("weekly_menus").select("weekday").eq("mess_id", mess.id)).data ?? []; if (rows2.length === 1) break; }
     ok("clearing a weekday removes it", rows2.length === 1 && rows2[0].weekday === wd, JSON.stringify(rows2));
     ok("no page errors", errs.length === 0, errs.join(" | "));
   } catch (e) { fail++; console.log("ERROR", e.message.split("\n")[0]); }

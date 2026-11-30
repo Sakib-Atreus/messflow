@@ -7,17 +7,19 @@ import { ActionForm, SubmitButton } from "@/components/action-form";
 import { CopyButton, WhatsAppButton } from "@/components/copy-button";
 import { Avatar, Badge, btn, Card, Checkbox, cn, Field, inputClass, PageTitle } from "@/components/ui";
 import { regenerateInvite } from "@/lib/actions/mess";
-import { addMember, createMemberLogin, resetMemberPassword, reviewJoinRequest, setMemberBills, updateMember } from "@/lib/actions/people";
+import { addMember, createMemberLogin, resetMemberPassword, resumeMeals, reviewJoinRequest, setMemberBills, updateMember } from "@/lib/actions/people";
 import { BillChoices, type BillOption } from "@/components/bill-choices";
 import { RowPanels } from "@/components/row-panels";
 import { Drawer } from "@/components/drawer";
 import { CookCard } from "@/components/cook-card";
 import { OpeningBalanceForm } from "@/components/opening-balance";
+import { MealTargetsForm } from "@/components/meal-targets";
 import { getOpening } from "@/lib/opening";
 import { ListSearch } from "@/components/list-search";
 import { createAdminClient } from "@/lib/supabase/server";
 import { displayLogin, tempPassword } from "@/lib/login-id";
 import { getContext } from "@/lib/mess";
+import { dayOf, nextDeadline, planOf, shortBy } from "@/lib/pay-plan";
 import { monthStart, todayDhaka } from "@/lib/dates";
 import { fmtDate, fmtMoney, fmtMonth, fmtNumber } from "@/lib/format";
 import { getAvatars, getMembers, getMonthSummary } from "@/lib/queries";
@@ -28,16 +30,21 @@ export default async function MembersPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ opening?: string }>;
+  searchParams: Promise<{ opening?: string; targets?: string }>;
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const openOpening = (await searchParams).opening === "1";
+  const sp = await searchParams;
+  const openOpening = sp.opening === "1";
+  const openTargets = sp.targets === "1";
   const { supabase, mess, me, can, isManager } = await getContext();
   const openingP = getOpening(supabase, mess.id); // loads together with everything below
   const canManage = can("members");
   const t = await getTranslations();
-  const month = monthStart(todayDhaka());
+  const today = todayDhaka();
+  const month = monthStart(today);
+  const plan = planOf(mess);
+  const upcoming = nextDeadline(plan, Number(today.slice(8, 10)));
   const [opening, members, { data: roleRows }, { data: joinRows }, { data: billRows }, summary, logins, avatarRows] = await Promise.all([
     openingP,
     getMembers(supabase, mess.id),
@@ -239,6 +246,20 @@ export default async function MembersPage({
             <div className="text-sm text-slate-500">
               {[m.room, m.phone, `${t("members.defaults")}: ${defaultsText(m)}`].filter(Boolean).join(" · ")}
             </div>
+            {mess.auto_stop_meals && m.meal_target !== null && (() => {
+              const row = summary.members.find((x) => x.member_id === m.id);
+              const owe = upcoming && row ? shortBy(upcoming, plan, row, Number(m.meal_target)) : 0;
+              return (
+                <div data-pay-status className="text-xs">
+                  <span className="text-slate-500">{t("mealStop.targetLine", { amount: fmtMoney(locale, Number(m.meal_target)) })}</span>
+                  {upcoming && owe > 0.5 && (
+                    <span className="font-medium text-amber-700 dark:text-amber-400">
+                      {" · "}{t("mealStop.nextPay", { amount: fmtMoney(locale, owe), day: fmtNumber(locale, dayOf(plan, upcoming)) })}
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
             <div className="text-xs text-slate-500">
               {t("members.joinedOn")}: {fmt(m.joined_on)}
               {m.left_on && ` · ${t("members.leftOn")}: ${fmt(m.left_on)}`}
@@ -249,6 +270,12 @@ export default async function MembersPage({
           <Badge tone={m.role === "manager" ? "blue" : m.role_id ? "green" : "slate"}>{roleName(m)}</Badge>
           {m.status !== "active" && <Badge tone="red">{t("members.left")}</Badge>}
           {!m.user_id && <Badge tone="amber">{t("members.noAccount")}</Badge>}
+          {m.meals_stopped_at && <Badge tone="red">{t("mealStop.badge")}</Badge>}
+          {m.meals_stopped_at && (canManage || can("deposits")) && (
+            <ActionButton action={resumeMeals.bind(null, m.id)} className={btn.small} confirm={t("mealStop.resumeConfirm", { name: m.display_name })}>
+              {t("mealStop.resume")}
+            </ActionButton>
+          )}
           <Drawer label={t("members.details")} title={m.display_name} icon="details" className={btn.small}>
             {details(m)}
           </Drawer>
@@ -339,6 +366,15 @@ export default async function MembersPage({
                       <Checkbox name="default_lunch" label={t("meal.lunch")} defaultChecked={m.default_lunch} />
                       <Checkbox name="default_dinner" label={t("meal.dinner")} defaultChecked={m.default_dinner} />
                     </div>
+                    {mess.auto_stop_meals && (
+                      <>
+                        <input type="hidden" name="exempt_shown" value="1" />
+                        <Field label={t("mealStop.target")} hint={t("mealStop.targetHint")}>
+                          <input name="meal_target" type="number" min={0} step={50} inputMode="numeric" defaultValue={m.meal_target ?? ""} placeholder="3000" className={`${inputClass} sm:max-w-xs`} />
+                        </Field>
+                        <Checkbox name="meal_stop_exempt" label={t("mealStop.exempt")} defaultChecked={m.meal_stop_exempt} />
+                      </>
+                    )}
                     <SubmitButton>{t("common.save")}</SubmitButton>
                   </ActionForm>
                 ),
@@ -393,6 +429,20 @@ export default async function MembersPage({
         action={
           (canManage || (isManager && !opening.locked)) && (
             <div className="flex flex-wrap gap-2">
+              {/* everyone's monthly meal target (payment schedule) on one screen */}
+              {canManage && (
+                <Drawer label={t("mealStop.targetsButton")} title={t("mealStop.targetsTitle")} icon="target" side={false} wide className={btn.secondary} defaultOpen={openTargets}>
+                  <MealTargetsForm
+                    members={active}
+                    ruleOn={mess.auto_stop_meals}
+                    owes={new Map(active.flatMap((m) => {
+                      const row = summary.members.find((x) => x.member_id === m.id);
+                      if (!upcoming || !row || m.meal_target === null) return [];
+                      return [[m.id, { amount: shortBy(upcoming, plan, row, Number(m.meal_target)), day: dayOf(plan, upcoming) }] as const];
+                    }))}
+                  />
+                </Drawer>
+              )}
               {/* old notebook balances: manager only, until the first month is closed */}
               {isManager && !opening.locked && (
                 <Drawer label={t("opening.button")} title={t("opening.title")} icon="balance" side={false} className={btn.secondary} defaultOpen={openOpening}>

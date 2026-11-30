@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { notifyApproved, notifyCookLeave, notifyCookOffer, notifyLeaveCancelled, notifyOfferReviewed } from "@/lib/notify";
+import { notifyApproved, notifyCookLeave, notifyCookOffer, notifyLeaveCancelled, notifyMealsResumed, notifyOfferReviewed } from "@/lib/notify";
 import { getContext } from "@/lib/mess";
 import { createAccount, resetPassword } from "@/lib/accounts";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -115,6 +115,37 @@ export async function createMemberLogin(_: ActionResult, fd: FormData): Promise<
   return done({ message: "members.loginCreated", detail: loginDetail(acc.login, acc.password) });
 }
 
+/** Members → "Meal targets": everyone's monthly meal target and "don't stop" tick, saved together. */
+export async function saveMealTargets(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const { supabase, mess, can } = await getContext();
+  if (!can("members")) return { error: "FORBIDDEN" };
+  const ids = [...fd.keys()].filter((k) => k.startsWith("target_")).map((k) => k.slice("target_".length));
+  const rows: { id: string; meal_target: number | null; meal_stop_exempt: boolean }[] = [];
+  for (const id of ids) {
+    const raw = str(fd, `target_${id}`).replace(/,/g, "");
+    const value = raw === "" ? null : Number(raw);
+    if (value !== null && !(Number.isFinite(value) && value >= 0)) return { error: "INVALID_INPUT" };
+    rows.push({ id, meal_target: value === null ? null : Math.round(value * 100) / 100, meal_stop_exempt: bool(fd, `exempt_${id}`) });
+  }
+  const results = await Promise.all(
+    rows.map((r) => supabase.from("mess_members").update({ meal_target: r.meal_target, meal_stop_exempt: r.meal_stop_exempt }).eq("id", r.id).eq("mess_id", mess.id)),
+  );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) return { error: toErrorKey(failed.error) };
+  return done({ message: "mealStop.targetsSaved" });
+}
+
+/** Staff: turn a member's meals back on after they were stopped for lack of meal money (even without a payment). */
+export async function resumeMeals(memberId: string): Promise<ActionResult> {
+  const { supabase, can } = await getContext();
+  if (!can("members") && !can("deposits")) return { error: "FORBIDDEN" };
+  const { error } = await supabase.rpc("resume_member_meals", { p_member: memberId });
+  if (error) return { error: toErrorKey(error) };
+  const { data: m } = await supabase.from("mess_members").select("user_id").eq("id", memberId).maybeSingle();
+  after(() => notifyMealsResumed(m?.user_id ?? null));
+  return done({ message: "mealStop.resumed" });
+}
+
 export async function updateMember(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const { supabase, me, isManager, can } = await getContext();
   if (!can("members")) return { error: "FORBIDDEN" };
@@ -130,6 +161,13 @@ export async function updateMember(_: ActionResult, fd: FormData): Promise<Actio
     status: isValidDate(leftOn) ? "left" : "active",
     left_on: isValidDate(leftOn) ? leftOn : null,
   };
+  // only shown (and saved) while the mess stops meals when the money runs out
+  if (fd.has("exempt_shown")) {
+    patch.meal_stop_exempt = bool(fd, "meal_stop_exempt");
+    const target = str(fd, "meal_target");
+    if (target && !(Number(target) >= 0)) return { error: "INVALID_INPUT" };
+    patch.meal_target = target ? Math.round(Number(target) * 100) / 100 : null;
+  }
   if (isManager && fd.has("role")) {
     const role = parseRole(str(fd, "role"));
     if (id === me.id && role.role !== "manager") return { error: "FORBIDDEN" }; // never demote yourself by accident

@@ -155,3 +155,6 @@ details[open] > .mf-sum::after { transform: rotate(-135deg) translateY(-1px); }
 @media (prefers-reduced-motion: reduce) {
   .food-pattern, .mf-rise, .mf-steam > span, .mf-bob { animation: none; }
 }
+
+/* Settings: the payment schedule is faded while "stop meals when payments are late" is off */
+.pay-card:has(input[name="auto_stop_meals"]:not(:checked)) [data-pay-plan] { opacity: 0.55; }

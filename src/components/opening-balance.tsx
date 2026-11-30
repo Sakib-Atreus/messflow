@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { ActionForm, SubmitButton } from "@/components/action-form";
+import { twMerge } from "tailwind-merge";
 import { Avatar, inputClass } from "@/components/ui";
 import { saveOpeningBalances } from "@/lib/actions/people";
 import type { Member } from "@/lib/types";
@@ -41,7 +42,7 @@ export async function OpeningBalanceForm({ members, amounts }: { members: Member
                       defaultValue={a && a < 0 ? value(a) : ""}
                       placeholder="৳0"
                       aria-label={`${t("owes")} - ${m.display_name}`}
-                      className={`${inputClass} min-h-10 w-28 tabular-nums`}
+                      className={twMerge(inputClass, "min-h-10 w-28 tabular-nums")}
                     />
                   </td>
                   <td className="py-2 pl-2">
@@ -51,7 +52,7 @@ export async function OpeningBalanceForm({ members, amounts }: { members: Member
                       defaultValue={a && a > 0 ? value(a) : ""}
                       placeholder="৳0"
                       aria-label={`${t("isOwed")} - ${m.display_name}`}
-                      className={`${inputClass} min-h-10 w-28 tabular-nums`}
+                      className={twMerge(inputClass, "min-h-10 w-28 tabular-nums")}
                     />
                   </td>
                 </tr>

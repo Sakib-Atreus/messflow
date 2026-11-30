@@ -42,5 +42,7 @@ jobs:
         run: pnpm lint
       - name: Database tests (RLS, permissions, money maths)
         run: pnpm test:db
+      - name: Unit tests (payment schedule rules)
+        run: pnpm test:unit
       - name: Production build
         run: pnpm build

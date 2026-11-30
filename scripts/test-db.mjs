@@ -434,5 +434,65 @@ await throws('anon cannot read summary', () => asRole('anon', '', `select month_
   await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
   if (added && cook) await db.query(`delete from mess_cooks where user_id = $1`, [cook]);
 }
+// ---- meal money finished: meals stop, the member can't turn them on, approving payment turns them back on
+{
+  const K = ids.Karim;
+  await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+  await db.query(`update mess_members set default_lunch = true, default_dinner = true, meals_stopped_at = null where id = $1`, [K]);
+  const d3 = (await db.query(`select (today_dhaka() + 3)::text d`)).rows[0].d;
+  await as(B, `select set_meal($1, $2::date, p_lunch => true, p_dinner => true)`, [K, d3]);       // a future day, both meals on
+  await as(B, `select set_meal($1, today_dhaka() - 1, p_dinner => false)`, [K]).catch(() => {});   // (yesterday is past its cutoff anyway)
+  const yBefore = (await db.query(`select lunch, dinner from meals where member_id = $1 and date = today_dhaka() - 1`, [K])).rows[0];
+  await throws('a member cannot stop meals themselves', () => as(B, `select stop_member_meals($1)`, [K]), 'permission denied');
+  const n = (await asRole('service_role', '', `select stop_member_meals($1) n`, [K])).rows[0].n;
+  ok('server stops the meals', n >= 1 && (await db.query(`select meals_stopped_at is not null s from mess_members where id = $1`, [K])).rows[0].s);
+  const f = (await db.query(`select lunch, dinner, stopped from meals where member_id = $1 and date = $2::date`, [K, d3])).rows[0];
+  ok('future meals turned off and marked', f.lunch === false && f.dinner === false && f.stopped === true, JSON.stringify(f));
+  const yAfter = (await db.query(`select lunch, dinner from meals where member_id = $1 and date = today_dhaka() - 1`, [K])).rows[0];
+  ok('meals past their cutoff are not touched', JSON.stringify(yAfter) === JSON.stringify(yBefore));
+  await throws('stopped member cannot turn a meal on', () => as(B, `select set_meal($1, $2::date, p_lunch => true)`, [K, d3]), 'MEALS_STOPPED');
+  await throws('…or add a guest', () => as(B, `select set_meal($1, $2::date, p_guest_dinner => 1)`, [K, d3]), 'MEALS_STOPPED');
+  await throws('…or switch a half meal on', () => as(B, `select set_meal_half($1, $2::date, 'lunch', true)`, [K, d3]), 'MEALS_STOPPED');
+  ok('turning a meal off is still allowed', (await as(B, `select (set_meal($1, $2::date, p_dinner => false)).dinner d`, [K, d3])).rows[0].d === false);
+  ok('a member cannot clear their own stop', (await as(B, `update mess_members set meals_stopped_at = null where id = $1 returning id`, [K])).rows.length === 0);
+  const d5 = (await db.query(`select (today_dhaka() + 5)::date d`)).rows[0].d;
+  await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+  await db.query(`select generate_daily_meals($1::date, $2)`, [d5, mess]);
+  const g = (await db.query(`select lunch, dinner, stopped from meals where member_id = $1 and date = $2::date`, [K, d5])).rows[0];
+  ok('new days start with their meals off while stopped', g.lunch === false && g.dinner === false && g.stopped === true, JSON.stringify(g));
+  await db.query(`delete from meals where member_id = $1 and date = $2::date`, [K, d5]);
+  const kd = (await as(A, `select kitchen_day($1, $2::date) k`, [mess, d5])).rows[0].k;
+  await db.query(`update mess_members set meals_stopped_at = null where id = $1`, [K]);
+  const kd2 = (await as(A, `select kitchen_day($1, $2::date) k`, [mess, d5])).rows[0].k;
+  await db.query(`update mess_members set meals_stopped_at = now() where id = $1`, [K]);
+  ok("khala's count leaves out a stopped member's normal meals", Number(kd2.lunch) - Number(kd.lunch) === 1, `${kd.lunch} vs ${kd2.lunch}`);
+  ok('the manager can still turn a meal on for them', (await as(A, `select (set_meal($1, $2::date, p_lunch => true)).lunch l`, [K, d3])).rows[0].l === true);
+  await as(A, `select set_meal($1, $2::date, p_lunch => false)`, [K, d3]);
+  await db.query(`update meals set stopped = true where member_id = $1 and date = $2::date`, [K, d3]);
+  await throws('a plain member cannot turn meals back on', () => as(B, `select resume_member_meals($1)`, [K]), 'FORBIDDEN');
+  const r = (await as(A, `select resume_member_meals($1) n`, [K])).rows[0].n;
+  const back = (await db.query(`select lunch, dinner, stopped from meals where member_id = $1 and date = $2::date`, [K, d3])).rows[0];
+  ok('turning back on restores the normal pattern', r >= 1 && back.lunch === true && back.dinner === true && back.stopped === false, JSON.stringify(back));
+  ok('…and the member can change meals again', (await as(B, `select (set_meal($1, $2::date, p_dinner => false)).dinner d`, [K, d3])).rows[0].d === false);
+  await asRole('service_role', '', `select stop_member_meals($1)`, [K]);
+  ok('the server can turn them back on (after an approved payment)', (await asRole('service_role', '', `select resume_member_meals($1) n`, [K])).rows[0].n >= 0 && (await db.query(`select meals_stopped_at is null s from mess_members where id = $1`, [K])).rows[0].s);
+  await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+}
+// ---- payment schedule settings: per mess, in order, within 1–28; meal target per member, set by staff
+{
+  await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+  const d = (await db.query(`select pay_due_day, pay_step1_day, pay_step1_amount::float a1, pay_step2_day, pay_step2_amount::float a2, pay_full_day from messes where id = $1`, [mess])).rows[0];
+  ok('schedule defaults: 7 / 10 (1,000) / 15 (2,000) / 20', d.pay_due_day === 7 && d.pay_step1_day === 10 && d.a1 === 1000 && d.pay_step2_day === 15 && d.a2 === 2000 && d.pay_full_day === 20, JSON.stringify(d));
+  ok('manager can change the schedule', (await as(A, `update messes set pay_due_day = 5, pay_step1_day = 8, pay_step1_amount = 1500, pay_full_day = 25 where id = $1 returning id`, [mess])).rows.length === 1);
+  await throws('days must stay in order', () => as(A, `update messes set pay_step1_day = 4 where id = $1`, [mess]), 'messes_pay_days_order');
+  await throws('the last deadline is at most the 28th', () => as(A, `update messes set pay_full_day = 30 where id = $1`, [mess]), 'messes_pay_days_order');
+  await throws('meal step cannot be negative', () => as(A, `update messes set pay_step2_amount = -5 where id = $1`, [mess]), 'check');
+  ok('a member cannot change the schedule', (await as(B, `update messes set pay_full_day = 27 where id = $1 returning id`, [mess])).rows.length === 0);
+  ok('manager sets a meal target per member', (await as(A, `update mess_members set meal_target = 3500 where id = $1 returning meal_target::float t`, [ids.Karim])).rows[0]?.t === 3500);
+  ok('a member cannot change their own target', (await as(B, `update mess_members set meal_target = 1 where id = $1 returning id`, [ids.Karim])).rows.length === 0);
+  await throws('target cannot be negative', () => as(A, `update mess_members set meal_target = -1 where id = $1`, [ids.Karim]), 'check');
+  await db.query(`update messes set pay_due_day = 7, pay_step1_day = 10, pay_step1_amount = 1000, pay_step2_day = 15, pay_step2_amount = 2000, pay_full_day = 20 where id = $1`, [mess]);
+  await db.query(`update mess_members set meal_target = null where id = $1`, [ids.Karim]);
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

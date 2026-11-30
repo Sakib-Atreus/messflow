@@ -49,9 +49,11 @@ const ok = (n, c, x = "") => { c ? pass++ : fail++; console.log(`${c ? "PASS" : 
     await p.waitForLoadState("networkidle");
     ok("switching mess reloads the page for the new mess", (await p.locator("header select").inputValue()) === Z && (await p.locator("main").innerText()).length > 0);
     const afterSwitch = await rscDuring(p, () => navTo(p, "/meals"));
+    // wait for the page itself, not just its loading placeholder
+    await p.locator("main").getByText("Rahim Zulu").first().waitFor({ timeout: 15000 }).catch(() => {});
     const mealsText = await p.locator("main").innerText();
     ok("after switching mess, Meals loads fresh (not the old mess's page)", afterSwitch >= 1, `requests: ${afterSwitch}`);
-    ok("…and shows the new mess's people", mealsText.includes("Rahim Zulu") && !mealsText.includes("Karim Kumar"));
+    ok("…and shows the new mess's people", mealsText.includes("Rahim Zulu") && !mealsText.includes("Karim Kumar"), `url ${p.url()} | header mess ${await p.locator("header select").inputValue().catch(() => "?")} (Z=${Z.slice(0, 8)}) | main: ${mealsText.replace(/\s+/g, " ").slice(0, 160)}`);
     // 3. a save (meal toggle) refreshes cached pages
     await p.context().addCookies([{ name: "mf_mess", value: A, url: BASE }]);
     await p.goto(BASE + "/en/dashboard", { waitUntil: "networkidle" });

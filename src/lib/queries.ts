@@ -34,7 +34,8 @@ export function mealKinds(mess: Mess): MealKind[] {
 /** Effective meals for a member on a date: stored row, or their default pattern if no row yet. */
 export function effectiveMeal(mess: Mess, m: Member, date: string, row?: Meal): Meal {
   if (row) return row;
-  const active = activeOn(m, date);
+  // no row yet: their usual meals, unless stopped because the meal money ran out
+  const active = activeOn(m, date) && !m.meals_stopped_at;
   return {
     id: "",
     member_id: m.id,

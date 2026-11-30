@@ -7,6 +7,7 @@ import { MealCalendar, type CalendarDay } from "@/components/meal-calendar";
 import { MenuCard, WeekMenuList, WeeklyMenuForm, type Menu } from "@/components/menu-card";
 import { getDayMenu, getMenusBetween, getWeeklyMenu, weekdayOf, weekStartOf } from "@/lib/menu";
 import { LeaveBanner } from "@/components/leave-banner";
+import { MealStopBanner } from "@/components/meal-stop-banner";
 import { LeavePanel } from "@/components/leave-panel";
 import { Drawer } from "@/components/drawer";
 import { closedByLeave, getLeaves } from "@/lib/leave";
@@ -59,7 +60,8 @@ export default async function MealsPage({
   const closed = closedByLeave(leaves);
   const upcoming = leaves.filter((l) => l.date >= today);
   const pendingOffers = upcoming.reduce((n, l) => n + l.offers.filter((o) => o.status === "pending").length, 0);
-  const locked = (date: string, k: (typeof kinds)[number]) => !isStaff && (isPastCutoff(date, mess[`${k}_cutoff`]) || closed(date, k));
+  // members can't change meals after the cutoff, on khala's leave, or while their meals are stopped (money ran out)
+  const locked = (date: string, k: (typeof kinds)[number]) => !isStaff && (!!me.meals_stopped_at || isPastCutoff(date, mess[`${k}_cutoff`]) || closed(date, k));
   const weekdays = [6, 0, 1, 2, 3, 4, 5].map((d) => fmtDate(locale, `2026-11-${22 + d}`, { weekday: "short" }));
   const calendarDays: CalendarDay[] = [];
   for (let d = gridStart; d <= gridEnd; d = addDays(d, 1)) {
@@ -130,6 +132,8 @@ export default async function MealsPage({
           )
         }
       />
+
+      {me.meals_stopped_at && <MealStopBanner />}
 
       {!isManager && (
         <LeaveBanner
